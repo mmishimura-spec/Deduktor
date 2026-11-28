@@ -4,12 +4,12 @@ const defaults=['Podejrzani','Narzędzia','Miejsca','Motywy'], symbols=[['🛢�
 function fresh(){return {id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:'Nowa sprawa',n:3,k:3,groups:defaults.map((name,g)=>({name,items:symbols[g].map((icon,i)=>({icon,name:String(i+1),img:''}))})),marks:{},answers:['','','',''],notes:'',done:false}}
 let db;try{db=JSON.parse(localStorage.getItem(key))}catch{}if(!db||!db.cases?.length){const c=fresh();db={cases:[c],current:c.id,dark:false}}let mode='g',undo=[],redo=[],draft;
 const current=()=>db.cases.find(c=>c.id===db.current)||db.cases[0];const clone=x=>JSON.parse(JSON.stringify(x));
-function save(){try{localStorage.setItem(key,JSON.stringify(db));$('status').textContent='Zapis lokalny · v1.0.0'}catch{$('status').textContent='Błąd zapisu! Wyeksportuj kopię.'}}
+function save(){try{localStorage.setItem(key,JSON.stringify(db));$('status').textContent='Zapis lokalny · v1.0.2'}catch{$('status').textContent='Błąd zapisu! Wyeksportuj kopię.'}}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function record(){undo.push(clone(current().marks));if(undo.length>200)undo.shift();redo=[]}
 function mark(k){record();const m=current().marks;if(!mode||m[k]===mode)delete m[k];else m[k]=mode;save();drawBoard()}
 const colors={g:'#168b50',r:'#d33b43',y:'#d9a51b'};
-function drawBoard(){const c=current(),b=$('board'),n=c.n,cols=[0,2,...(c.k===4?[3]:[])],rows=[1,...(c.k===4?[3]:[]),2];b.replaceChildren();b.style.gridTemplateColumns=`minmax(50px, 1.3fr) repeat(${cols.length*n},minmax(0,1fr))`;b.style.setProperty('--min',`${50+cols.length*n*35}px`);
+function drawBoard(){const c=current(),b=$('board'),n=c.n,cols=[0,2,...(c.k===4?[3]:[])],rows=[1,...(c.k===4?[3]:[]),2];b.replaceChildren();const available=b.parentElement.clientWidth-8, label=96, size=Math.max(35,Math.floor(Math.min((available-label)/(cols.length*n),(window.innerHeight-225)/(rows.length*n))));b.style.gridTemplateColumns=`${label}px repeat(${cols.length*n},${size}px)`;b.style.gridTemplateRows=`auto 64px repeat(${rows.length*n},${size}px)`;
 const place=(e,r,col,span=1)=>{e.style.gridRow=r;e.style.gridColumn=`${col} / span ${span}`;b.append(e)};
 function header(g,i){const item=c.groups[g].items[i],k=`h:${g}:${i}`,e=el('button','head');e.type='button';e.title=item.name;e.setAttribute('aria-label',c.groups[g].name+' '+item.name);if(item.img){const im=el('img');im.src=item.img;e.append(im)}else e.append(el('span','symbol',item.icon));e.append(el('span','',item.name));if(c.marks[k])e.style.background=colors[c.marks[k]]+'77';e.onclick=()=>mark(k);return e}
 cols.forEach((g,j)=>{place(el('div','group',c.groups[g].name),1,2+j*n,n);for(let i=0;i<n;i++)place(header(g,i),2,2+j*n+i)});
@@ -20,4 +20,34 @@ $('cases').onchange=e=>switchTo(e.target.value);$('new').onclick=()=>{const c=fr
 function openEdit(){draft=clone(current());$('ename').value=draft.name;$('en').value=draft.n;$('ek').value=draft.k;fields();$('editor').showModal()}
 function fields(){$('fields').replaceChildren();draft.groups.slice(0,+$('ek').value).forEach((g,j)=>{const title=el('input');title.value=g.name;title.oninput=()=>g.name=title.value;$('fields').append(el('hr'),title);g.items.slice(0,+$('en').value).forEach((it,i)=>{const row=el('div','editrow'),icon=el('input'),name=el('input'),file=el('input'),pick=el('button','','Obraz'),remove=el('button','','×');icon.value=it.icon;icon.setAttribute('aria-label','Symbol');icon.oninput=()=>it.icon=icon.value;name.value=it.name;name.setAttribute('aria-label','Nazwa elementu');name.oninput=()=>it.name=name.value;file.type='file';file.accept='image/*';file.hidden=true;pick.onclick=()=>file.click();file.onchange=()=>{const f=file.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');const scale=Math.min(1,128/Math.max(im.width,im.height));cv.width=Math.max(1,im.width*scale);cv.height=Math.max(1,im.height*scale);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);it.img=cv.toDataURL('image/png');fields()};im.src=reader.result};reader.readAsDataURL(f)};remove.onclick=()=>{it.img='';fields()};row.append(icon,name,pick,file);if(it.img){const im=el('img');im.src=it.img;row.append(im,remove)}$('fields').append(row)})})}
 $('edit').onclick=openEdit;$('en').onchange=fields;$('ek').onchange=fields;$('cancel').onclick=()=>$('editor').close();$('saveedit').onclick=()=>{const n=+$('en').value,k=+$('ek').value;if(n!==draft.n||k!==draft.k){if(Object.keys(draft.marks).length&&!confirm('Zmiana rozmiaru usunie oznaczenia. Kontynuować?'))return;draft.marks={}}draft.n=n;draft.k=k;draft.name=$('ename').value.trim()||'Nowa sprawa';db.cases[db.cases.findIndex(x=>x.id===draft.id)]=draft;$('editor').close();switchTo(draft.id)};$('delete').onclick=()=>{if(!confirm('Usunąć tę sprawę?'))return;db.cases=db.cases.filter(x=>x.id!==current().id);if(!db.cases.length)db.cases.push(fresh());$('editor').close();switchTo(db.cases[0].id)};
-$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='deduktor-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.cases)||!d.cases.length||!d.cases.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&[3,4,5].includes(c.n)&&[3,4].includes(c.k)&&c.groups?.length===4&&c.groups.every(g=>typeof g.name==='string'&&g.items?.length===5&&g.items.every(i=>typeof i.name==='string'&&typeof i.icon==='string'&&typeof i.img==='string'&&(!i.img||i.img.startsWith('data:image/'))))&&c.marks&&Array.isArray(c.answers)))throw Error();if(confirm('Zastąpić wszystkie lokalne sprawy kopią?')){db=d;switchTo(current().id)}}catch{alert('Nieprawidłowy plik kopii.')}e.target.value=''};render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('status').textContent='Zapis lokalny · tryb offline niedostępny'});
+$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='deduktor-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.cases)||!d.cases.length||!d.cases.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&[3,4,5].includes(c.n)&&[3,4].includes(c.k)&&c.groups?.length===4&&c.groups.every(g=>typeof g.name==='string'&&g.items?.length===5&&g.items.every(i=>typeof i.name==='string'&&typeof i.icon==='string'&&typeof i.img==='string'&&(!i.img||i.img.startsWith('data:image/'))))&&c.marks&&Array.isArray(c.answers)))throw Error();if(confirm('Zastąpić wszystkie lokalne sprawy kopią?')){db=d;switchTo(current().id)}}catch{alert('Nieprawidłowy plik kopii.')}e.target.value=''};render();window.addEventListener('resize',drawBoard);
+const VERSION='1.0.2';
+let registration, checking=false, reloading=false;
+const updateButton=$('update');
+function reloadUpdated(){if(reloading)return;reloading=true;location.reload()}
+if('serviceWorker' in navigator){
+ const hadController=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController||checking)reloadUpdated()});
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{registration=reg;reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!checking)reg.update().catch(()=>{})});}).catch(()=>{$('status').textContent='Zapis lokalny · tryb offline niedostępny'});
+}
+function waitForWorker(reg){return new Promise((resolve,reject)=>{
+ let timer=setTimeout(()=>finish(new Error('timeout')),25000),worker;
+ function finish(error){clearTimeout(timer);reg.removeEventListener('updatefound',inspect);if(worker)worker.removeEventListener('statechange',inspect);error?reject(error):resolve()}
+ function inspect(){const next=reg.installing||reg.waiting||worker;if(next&&next!==worker){if(worker)worker.removeEventListener('statechange',inspect);worker=next;worker.addEventListener('statechange',inspect)}if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});if(worker?.state==='redundant')finish(new Error('install'));else if(worker?.state==='activated'||(!worker&&!reg.installing&&!reg.waiting))finish()}
+ reg.addEventListener('updatefound',inspect);inspect();
+})}
+updateButton.onclick=async()=>{
+ if(checking)return;checking=true;updateButton.disabled=true;updateButton.textContent='Sprawdzanie…';
+ try{
+  if(!navigator.onLine)throw new Error('offline');
+  localStorage.setItem(key,JSON.stringify(db));
+  if(!('serviceWorker' in navigator))throw new Error('unsupported');
+  const reg=registration||await navigator.serviceWorker.getRegistration();if(!reg)throw new Error('registration');
+  const response=await fetch('./version.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});if(!response.ok)throw new Error('network');const remote=await response.json();if(typeof remote.version!=='string')throw new Error('version');
+  await reg.update();
+  if(reg.installing||reg.waiting){updateButton.textContent='Instalowanie…';await waitForWorker(reg);reloadUpdated();return}
+  if(remote.version!==VERSION){alert('Wykryto wersję '+remote.version+'. Serwer nie udostępnił jeszcze nowego pakietu. Spróbuj ponownie po zakończeniu publikacji na GitHub.');}
+  else alert('Masz aktualną wersję Deduktora: '+VERSION);
+ }catch(e){alert(e.message==='offline'?'Brak połączenia z internetem.':'Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.');}
+ finally{checking=false;updateButton.disabled=false;updateButton.textContent='↻ Aktualizacja'}
+};
