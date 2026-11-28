@@ -1,4 +1,4 @@
-DEDUKTOR 1.1.6
+DEDUKTOR 1.1.7
 Rozpakuj ZIP, umiesc wszystkie pliki w katalogu glownym repozytorium GitHub. Settings > Pages > Deploy from a branch > main / (root). Otworz opublikowany adres HTTPS w Safari na iPadzie, wybierz Udostepnij > Dodaj do ekranu poczatkowego. Po pierwszym pelnym zaladowaniu aplikacja dziala offline. Dane pozostaja lokalnie w przegladarce; regularnie eksportuj kopie JSON. Nie ma automatycznego rozwiazywania. Aktualizacje: zmien wersje CACHE w sw.js i opublikuj wszystkie pliki.
 
 Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Aktualizacja sprawdza version.json oraz service worker. Dane pozostaja w localStorage.
@@ -24,3 +24,5 @@ Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Akt
 1.1.5: nowe sprawy z pelna baza otrzymuja automatyczny rozmiar i niezaleznie losowane naglowki. Czwarta odpowiedz to lista wyboru z etykieta z bazy. Istniejace sprawy zachowuja postep; opcja Wczytaj uklad z bazy wymaga potwierdzenia i resetuje oznaczenia. Baze JSON importuj lokalnie, nie publikuj jej w GitHub.
 
 1.1.6: ikona konfiguracji w naglowku otwiera modalne okno ustawien sprawy. Przeniesiono edycje, automatyzacje, wyroznianie zbrodni, wczytanie ukladu i czyszczenie oznaczen. Wczytanie ukladu widoczne tylko gdy kompletna baza rozni sie od aktualnych naglowkow lub rozmiaru. Uklad macierzy i panelu rozwiazania, schema 2 oraz klucz localStorage pozostaja bez zmian.
+
+1.1.7: szybki wybor zagadki przez numer, strzalki, filtry statusu i pierwsza nierozpoczeta. Dane i format JSON bez zmian.
