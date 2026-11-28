@@ -20,3 +20,5 @@ Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Akt
 1.1.4: fioletowe tlo i obramowanie wierszy oraz kolumn zbrodni, gwiazdka na potwierdzonym przecieciu, globalny przelacznik wyróżnienia. Bez zmiany formatu danych.
 
 1.1.4: automatyczne odpowiedzi na podstawie oznaczen zbrodni; wpisy reczne pozostaja niezalezne.
+
+1.1.5: nowe sprawy z pelna baza otrzymuja automatyczny rozmiar i niezaleznie losowane naglowki. Czwarta odpowiedz to lista wyboru z etykieta z bazy. Istniejace sprawy zachowuja postep; opcja Wczytaj uklad z bazy wymaga potwierdzenia i resetuje oznaczenia. Baze JSON importuj lokalnie, nie publikuj jej w GitHub.
