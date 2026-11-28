@@ -2,9 +2,9 @@
 const $=id=>document.getElementById(id), key='deduktor-v1';
 const defaults=['Podejrzani','Narzędzia','Miejsca','Motywy'], symbols=[['🛢️','👗','📕','🎩','🧤'],['📖','⚗️','🍾','🔑','🪶'],['🏛️','💺','🪟','🌳','🏠'],['💰','❤️','⚖️','❓','⭐']];
 function fresh(){return {id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:'Nowa sprawa',n:3,k:3,groups:defaults.map((name,g)=>({name,items:symbols[g].map((icon,i)=>({icon,name:String(i+1),img:''}))})),marks:{},answers:['','','',''],notes:'',done:false}}
-let db;try{db=JSON.parse(localStorage.getItem(key))}catch{}if(!db||!db.cases?.length){const c=fresh();db={cases:[c],current:c.id,dark:false}}let mode='g',undo=[],redo=[],draft;
+let db;try{db=JSON.parse(localStorage.getItem(key))}catch{}const hadSavedCases=!!db?.cases?.length;if(!db||!db.cases?.length){const c=fresh();db={cases:[c],current:c.id,dark:false}}let mode='g',undo=[],redo=[],draft;
 const current=()=>db.cases.find(c=>c.id===db.current)||db.cases[0];const clone=x=>JSON.parse(JSON.stringify(x));
-function save(){try{localStorage.setItem(key,JSON.stringify(db));$('status').textContent='Zapis lokalny · v1.0.4'}catch{$('status').textContent='Błąd zapisu! Wyeksportuj kopię.'}}
+function save(){try{localStorage.setItem(key,JSON.stringify(db));$('status').textContent='Zapis lokalny · v1.0.5'}catch{$('status').textContent='Błąd zapisu! Wyeksportuj kopię.'}}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function record(){undo.push(clone(current().marks));if(undo.length>200)undo.shift();redo=[]}
 function mark(k){record();const m=current().marks;if(!mode||m[k]===mode)delete m[k];else m[k]=mode;save();drawBoard()}
@@ -36,7 +36,7 @@ function openEdit(){draft=clone(current());$('ename').value=draft.name;$('en').v
 function fields(){$('fields').replaceChildren();draft.groups.slice(0,+$('ek').value).forEach((g,j)=>{const title=el('input');title.value=g.name;title.oninput=()=>g.name=title.value;$('fields').append(el('hr'),title);g.items.slice(0,+$('en').value).forEach((it,i)=>{const row=el('div','editrow'),icon=el('input'),name=el('input'),file=el('input'),pick=el('button','','Obraz'),remove=el('button','','×');icon.value=it.icon;icon.setAttribute('aria-label','Symbol');icon.oninput=()=>it.icon=icon.value;name.value=it.name;name.setAttribute('aria-label','Nazwa elementu');name.oninput=()=>it.name=name.value;file.type='file';file.accept='image/*';file.hidden=true;pick.onclick=()=>file.click();file.onchange=()=>{const f=file.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');const scale=Math.min(1,128/Math.max(im.width,im.height));cv.width=Math.max(1,im.width*scale);cv.height=Math.max(1,im.height*scale);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);it.img=cv.toDataURL('image/png');fields()};im.src=reader.result};reader.readAsDataURL(f)};remove.onclick=()=>{it.img='';fields()};row.append(icon,name,pick,file);if(it.img){const im=el('img');im.src=it.img;row.append(im,remove)}$('fields').append(row)})})}
 $('edit').onclick=openEdit;$('en').onchange=fields;$('ek').onchange=fields;$('cancel').onclick=()=>$('editor').close();$('saveedit').onclick=()=>{const n=+$('en').value,k=+$('ek').value;if(n!==draft.n||k!==draft.k){if(Object.keys(draft.marks).length&&!confirm('Zmiana rozmiaru usunie oznaczenia. Kontynuować?'))return;draft.marks={}}draft.n=n;draft.k=k;draft.name=$('ename').value.trim()||'Nowa sprawa';db.cases[db.cases.findIndex(x=>x.id===draft.id)]=draft;$('editor').close();switchTo(draft.id)};$('delete').onclick=()=>{if(!confirm('Usunąć tę sprawę?'))return;db.cases=db.cases.filter(x=>x.id!==current().id);if(!db.cases.length)db.cases.push(fresh());$('editor').close();switchTo(db.cases[0].id)};
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='deduktor-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.cases)||!d.cases.length||!d.cases.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&[3,4,5].includes(c.n)&&[3,4].includes(c.k)&&c.groups?.length===4&&c.groups.every(g=>typeof g.name==='string'&&g.items?.length===5&&g.items.every(i=>typeof i.name==='string'&&typeof i.icon==='string'&&typeof i.img==='string'&&(!i.img||i.img.startsWith('data:image/'))))&&c.marks&&Array.isArray(c.answers)))throw Error();if(confirm('Zastąpić wszystkie lokalne sprawy kopią?')){db=d;switchTo(current().id)}}catch{alert('Nieprawidłowy plik kopii.')}e.target.value=''};$('automation').onchange=e=>{db.auto=e.target.value;save();drawBoard()};render();window.addEventListener('resize',drawBoard);window.visualViewport?.addEventListener('resize',drawBoard);
-const VERSION='1.0.4';
+const VERSION='1.0.5';
 let registration, checking=false, reloading=false;
 const updateButton=$('update');
 function reloadUpdated(){if(reloading)return;reloading=true;location.reload()}
@@ -66,3 +66,20 @@ updateButton.onclick=async()=>{
  }catch(e){alert(e.message==='offline'?'Brak połączenia z internetem.':'Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.');}
  finally{checking=false;updateButton.disabled=false;updateButton.textContent='↻ Aktualizacja'}
 };
+
+// Confirm only after the new application code has loaded and rendered.
+function announceInstalledVersion(){
+ try{
+  const versionKey='deduktor-installed-version';
+  const previous=localStorage.getItem(versionKey);
+  if(previous===VERSION)return;
+  localStorage.setItem(versionKey,VERSION);
+  if(previous||hadSavedCases){
+   const message='Aktualizacja zakończona pomyślnie. Deduktor działa w wersji '+VERSION+'.';
+   $('updateMessage').textContent=message;
+   $('updateNotice').showModal();
+  }
+ }catch(e){console.warn('Nie można zapisać informacji o wersji',e)}
+}
+$('updateOK').onclick=()=>$('updateNotice').close();
+announceInstalledVersion();
