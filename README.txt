@@ -17,6 +17,6 @@ Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Akt
 
 1.1.1: naglowki tylko dla oznaczen zbrodni; stare kolorowe oznaczenia naglowkow usuwane.
 
-1.1.3: fioletowe tlo i obramowanie wierszy oraz kolumn zbrodni, gwiazdka na potwierdzonym przecieciu, globalny przelacznik wyróżnienia. Bez zmiany formatu danych.
+1.1.4: fioletowe tlo i obramowanie wierszy oraz kolumn zbrodni, gwiazdka na potwierdzonym przecieciu, globalny przelacznik wyróżnienia. Bez zmiany formatu danych.
 
-1.1.3: automatyczne odpowiedzi na podstawie oznaczen zbrodni; wpisy reczne pozostaja niezalezne.
+1.1.4: automatyczne odpowiedzi na podstawie oznaczen zbrodni; wpisy reczne pozostaja niezalezne.
