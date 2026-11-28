@@ -1,4 +1,4 @@
-DEDUKTOR 1.1.8
+DEDUKTOR 1.1.9
 Rozpakuj ZIP, umiesc wszystkie pliki w katalogu glownym repozytorium GitHub. Settings > Pages > Deploy from a branch > main / (root). Otworz opublikowany adres HTTPS w Safari na iPadzie, wybierz Udostepnij > Dodaj do ekranu poczatkowego. Po pierwszym pelnym zaladowaniu aplikacja dziala offline. Dane pozostaja lokalnie w przegladarce; regularnie eksportuj kopie JSON. Nie ma automatycznego rozwiazywania. Aktualizacje: zmien wersje CACHE w sw.js i opublikuj wszystkie pliki.
 
 Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Aktualizacja sprawdza version.json oraz service worker. Dane pozostaja w localStorage.
@@ -28,3 +28,5 @@ Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Akt
 1.1.7: szybki wybor zagadki przez numer, strzalki, filtry statusu i pierwsza nierozpoczeta. Dane i format JSON bez zmian.
 
 1.1.8: eksport i import kopii aplikacji przeniesiono do Konfiguracji > Zarzadzanie danymi. Konfiguracja dostepna takze przy pustej bibliotece. Import bazy odpowiedzi pozostaje w bibliotece. Format kopii i lokalny zapis bez zmian.
+
+1.1.9: oznaczenia zbrodni tylko reczne, bez propagacji i podswietlania wierszy/kolumn. Przytrzymanie naglowka pokazuje pelna nazwe.
