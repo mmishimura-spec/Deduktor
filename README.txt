@@ -1,4 +1,4 @@
-DEDUKTOR 1.1.14
+DEDUKTOR 1.1.15
 Rozpakuj ZIP, umiesc wszystkie pliki w katalogu glownym repozytorium GitHub. Settings > Pages > Deploy from a branch > main / (root). Otworz opublikowany adres HTTPS w Safari na iPadzie, wybierz Udostepnij > Dodaj do ekranu poczatkowego. Po pierwszym pelnym zaladowaniu aplikacja dziala offline. Dane pozostaja lokalnie w przegladarce; regularnie eksportuj kopie JSON. Nie ma automatycznego rozwiazywania. Aktualizacje: zmien wersje CACHE w sw.js i opublikuj wszystkie pliki.
 
 Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Aktualizacja sprawdza version.json oraz service worker. Dane pozostaja w localStorage.
@@ -38,3 +38,5 @@ Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Akt
 1.1.13: opcjonalne headerOrder we wpisie bazy podaje kolejnosc nazw osobno dla kazdej kategorii. Kazda lista musi zawierac dokladnie raz wszystkie nazwy z odpowiadajacej kolumny rows. Jesli pole jest pominiete, kolejnosc naglowkow jest losowana.
 
 1.1.14: opcjonalne matrixLayouts w bazie definiuje uklad macierzy dla wybranych zagadek. Dla kazdego numeru rows i columns podaja indeksy kategorii od zera, a labels nazwy kategorii w kolejnosci kolumn danych rows we wpisie. Wpis musi miec headerOrder. Nowa sprawa stosuje uklad z bazy i zapisuje go razem z postepem.
+
+1.1.15: opcjonalne matrixLayouts[numer].icons podaje symbole w kolejnosci headerOrder. Nowe sprawy wczytuja je automatycznie. W rozpoczetych sprawach przycisk Wczytaj ikony z bazy dopasowuje symbole po nazwie i zachowuje wlasne obrazy.

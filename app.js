@@ -229,7 +229,7 @@ function drawCasePicker(){const b=activeBook();if(!b)return;const byNum=new Map(
 $('casePickerOpen').onclick=()=>{if(!activeBook())return;$('pickerFilter').value='all';drawCasePicker();$('casePicker').showModal();$('pickerGrid').scrollTop=0;$('pickerGrid').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};$('pickerClose').onclick=()=>$('casePicker').close();$('pickerFilter').onchange=()=>{drawCasePicker();$('pickerGrid').scrollTop=0};$('casePrev').onclick=()=>jumpCase(current()?.number-1);$('caseNext').onclick=()=>jumpCase(current()?.number+1);
 $('casePicker').addEventListener('click',e=>{if(e.target!==$('casePicker'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('casePicker').close()});
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='deduktor-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.schema!==2||!Array.isArray(d.books)||!Array.isArray(d.cases)||!d.cases.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&[3,4,5].includes(c.n)&&[3,4].includes(c.k)&&c.groups?.length===4&&c.groups.every(g=>typeof g.name==='string'&&g.items?.length===5&&g.items.every(i=>typeof i.name==='string'&&typeof i.icon==='string'&&typeof i.img==='string'&&(!i.img||i.img.startsWith('data:image/'))))&&c.marks&&Array.isArray(c.answers)))throw Error();if(confirm('Zastąpić wszystkie lokalne książki, sprawy i postępy danymi z kopii zapasowej?')){cleanHeaders(d);db=d;switchTo(current()?.id||null);closeConfiguration()}}catch{alert('Nieprawidłowy plik kopii.')}e.target.value=''};$('crimeHighlight').onchange=e=>{db.crimeHighlight=e.target.checked;save(false);drawBoard()};$('automation').onchange=e=>{db.auto=e.target.value;save();drawBoard()};$('autoAnswers').onchange=e=>{db.autoAnswers=e.target.checked;save(false);drawBoard()};setupVerification();render();window.addEventListener('resize',drawBoard);window.visualViewport?.addEventListener('resize',drawBoard);
-const VERSION='1.1.14';$('appVersion').textContent='v'+VERSION;
+const VERSION='1.1.15';$('appVersion').textContent='v'+VERSION;
 let registration, checking=false, reloading=false;
 const updateButton=$('update');
 function reloadUpdated(){if(reloading)return;reloading=true;location.reload()}
@@ -290,6 +290,12 @@ function validScannedLayout(layout, count) {
   layout.labels.length === count && layout.labels.every(label => typeof label === 'string' && label.trim());
 }
 
+function validMatrixIcons(icons, order) {
+ return Array.isArray(order) && Array.isArray(icons) && icons.length === order.length &&
+  icons.every((group, index) => Array.isArray(group) && group.length === order[index]?.length &&
+   group.every(icon => typeof icon === 'string' && icon.length <= 24 && !!icon.trim()));
+}
+
 function scannedLayout(c, entry) {
  const layout = solutionDatabase(c)?.matrixLayouts?.[String(c.number)];
  return validScannedLayout(layout, entry.required.length) ? layout : null;
@@ -309,7 +315,8 @@ function validDatabase(d) {
   if (!layouts || typeof layouts !== 'object' || Array.isArray(layouts)) return false;
   if (!Object.entries(layouts).every(([number, layout]) => {
    const entry = d.entries[number];
-   return Object.hasOwn(d.entries, number) && validHeaderOrder(entry) && validScannedLayout(layout, entry.required.length);
+   return Object.hasOwn(d.entries, number) && validHeaderOrder(entry) && validScannedLayout(layout, entry.required.length) &&
+    (!Object.hasOwn(layout, 'icons') || validMatrixIcons(layout.icons, entry.headerOrder));
   })) return false;
  }
  return entries.length > 0 && entries.every(([number, entry]) => {
@@ -326,6 +333,17 @@ function updateDatabaseStatus(){const d=bookDraft.solutionDatabase;$('databaseSt
 function matrixCheck(c,e){if(!e.rows)return null;const maps=Array.from({length:c.k},(_,g)=>Array.from({length:c.n},(_,i)=>uniqueMatch(c.groups[g].items[i].name,e.rows.map(r=>r[g]||''))));let good=0,bad=0,unknown=0,empty=0;const r=deductions(c,db.auto||'basic');for(let a=0;a<c.k;a++)for(let b=a+1;b<c.k;b++)for(let i=0;i<c.n;i++)for(let j=0;j<c.n;j++){const k=`${a}:${i}:${b}:${j}`,v=c.marks[k]||r.automatic[k];if(!v||v==='y'){empty++;continue}const x=maps[a][i],y=maps[b][j];if(x<0||y<0){unknown++;continue}if((v==='g')===(x===y))good++;else bad++}return {good,bad,unknown,empty}}
 function setupVerification(){
  $('configureDatabase').onclick=()=>{const c=current(),e=solutionEntry(c);if(!completeEntry(e))return;if(!confirm('Wczytać układ z bazy? Zastąpi to nagłówki i usunie oznaczenia oraz odpowiedzi tej sprawy. Notatki pozostaną.'))return;c.marks={};c.answers=['','','',''];c.done=false;delete c.verification;undo=[];redo=[];applyDatabaseLayout(c,e);save();render();closeConfiguration()};
+ $('loadMatrixIcons').onclick=()=>{
+  const c = current();
+  if (!c) return;
+  const updates = matrixIconUpdates(c, solutionEntry(c));
+  if (updates.length === 0) return;
+  for (const {item, icon} of updates) item.icon = icon;
+  save();
+  drawBoard();
+  refreshConfiguration(c);
+  closeConfiguration();
+ };
  $('databaseFile').onchange=async ev=>{try{const f=ev.target.files[0];if(!f)return;const d=JSON.parse(await f.text());if(!validDatabase(d))throw Error();if(!confirm('Przypisać bazę '+d.title+' do tej książki?'))return;bookDraft.solutionDatabase=d;updateDatabaseStatus()}catch{alert('Nieprawidłowy format bazy odpowiedzi.')}finally{ev.target.value=''}};
  $('databaseRemove').onclick=()=>{delete bookDraft.solutionDatabase;updateDatabaseStatus()};
  $('checkSolution').onclick=()=>{const c=current(),e=solutionEntry(c);if(!e)return;const r=deductions(c,db.auto||'basic'),cr=crimeDeductions(c,db.auto||'basic',r);if(r.conflicts.size||cr.conflicts.size){alert('Najpierw usuń sprzeczności.');return}if(answerValues(c).some(v=>!v.trim())){alert('Uzupełnij wszystkie wymagane odpowiedzi.');return}const ok=evaluate(c,e),all=ok.every(Boolean);const old=c.verification||{};c.verification={attempts:(old.attempts||0)+1,firstCorrect:old.firstCorrect??all,signature:verificationSignature(c,e),correct:all};if(all)c.done=true;$('done').checked=c.done;save();refreshVerification(c)};
@@ -348,6 +366,23 @@ function validHeaderOrder(entry) {
  });
 }
 
+function matrixIconUpdates(c, entry) {
+ if (!entry || !validHeaderOrder(entry)) return [];
+ const icons = scannedLayout(c, entry)?.icons;
+ if (!validMatrixIcons(icons, entry.headerOrder)) return [];
+ const updates = [];
+ for (const [group, category] of c.groups.slice(0, c.k).entries()) {
+  const names = entry.headerOrder[group];
+  if (!names) continue;
+  const byName = new Map(names.map((name, i) => [normAnswer(name), icons[group][i]]));
+  for (const item of category.items.slice(0, c.n)) {
+   const icon = byName.get(normAnswer(item.name));
+   if (icon && !item.img && icon !== item.icon) updates.push({item, icon});
+  }
+ }
+ return updates;
+}
+
 function applyDatabaseLayout(c, entry) {
  if (!completeEntry(entry)) return false;
  c.n = entry.rows.length;
@@ -362,6 +397,7 @@ function applyDatabaseLayout(c, entry) {
   const names = order ? order[group] : shuffleOptions(entry.rows.map(row => row[group]));
   for (let i = 0; i < c.n; i++) c.groups[group].items[i] = {...c.groups[group].items[i], name: names[i]};
  }
+ for (const {item, icon} of matrixIconUpdates(c, entry)) item.icon = icon;
  fourthOptions(c);
  return true;
 }
@@ -387,6 +423,7 @@ function layoutMatchesDatabase(c, entry) {
 function refreshConfiguration(c){
  const e=solutionEntry(c),complete=completeEntry(e),matches=layoutMatchesDatabase(c,e);
  $('configureDatabase').hidden=!complete||matches;
+ $('loadMatrixIcons').hidden=matrixIconUpdates(c,e).length===0;
  $('configInfo').textContent=`Macierz: ${c.n} × ${c.n} · Kategorie: ${c.k}`;
  $('configDatabaseInfo').textContent=!e?'Brak bazy odpowiedzi dla tej zagadki':!complete?'Baza odpowiedzi dostępna · brak pełnego układu':matches?'Układ zgodny z bazą odpowiedzi':'Dostępny układ z bazy odpowiedzi';
 }
