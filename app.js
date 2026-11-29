@@ -25,7 +25,28 @@ const current=()=>db.cases.find(c=>c.id===db.current)||db.cases[0];const clone=x
 function save(touch=true){if(touch&&current())current().modified=Date.now();try{localStorage.setItem(key,JSON.stringify(db));$('status').textContent='Zapis lokalny'}catch{$('status').textContent='Błąd zapisu! Wyeksportuj kopię.'}}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function record(){undo.push(clone(current().marks));if(undo.length>200)undo.shift();redo=[]}
-function mark(k){const crimeMode=['crime','notcrime'].includes(mode),header=k.startsWith('h:');if(crimeMode!==header)return;if(header)k=k.replace('h:','crime:');record();const m=current().marks;if(!mode||m[k]===mode)delete m[k];else m[k]=mode;save();drawBoard()}
+function mark(k) {
+ const crimeMode = mode === 'crime' || mode === 'notcrime';
+ const header = k.startsWith('h:');
+ if (crimeMode !== header) return;
+ const c = current(), marks = c.marks;
+ if (header) k = k.replace('h:', 'crime:');
+ if (mode === 'crime' && marks[k] !== 'crime') {
+  const [, group, index] = k.split(':');
+  const items = c.groups[group].items;
+  const selected = items.slice(0, c.n).findIndex((_, i) =>
+   i !== Number(index) && marks[`crime:${group}:${i}`] === 'crime');
+  if (selected >= 0) {
+   alert(`W kategorii „${c.groups[group].name}” oznaczono już „${items[selected].name}”. Stuknij ten element ponownie w trybie „Zbrodnia”, aby zdjąć oznaczenie.`);
+   return;
+  }
+ }
+ record();
+ if (!mode || marks[k] === mode) delete marks[k];
+ else marks[k] = mode;
+ save();
+ drawBoard();
+}
 function deductions(c,level){
  const m={...c.marks}, automatic={}, conflicts=new Set();
  const key=(a,i,b,j)=>a<b?`${a}:${i}:${b}:${j}`:`${b}:${j}:${a}:${i}`;
@@ -229,7 +250,7 @@ function drawCasePicker(){const b=activeBook();if(!b)return;const byNum=new Map(
 $('casePickerOpen').onclick=()=>{if(!activeBook())return;$('pickerFilter').value='all';drawCasePicker();$('casePicker').showModal();$('pickerGrid').scrollTop=0;$('pickerGrid').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};$('pickerClose').onclick=()=>$('casePicker').close();$('pickerFilter').onchange=()=>{drawCasePicker();$('pickerGrid').scrollTop=0};$('casePrev').onclick=()=>jumpCase(current()?.number-1);$('caseNext').onclick=()=>jumpCase(current()?.number+1);
 $('casePicker').addEventListener('click',e=>{if(e.target!==$('casePicker'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('casePicker').close()});
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='deduktor-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.schema!==2||!Array.isArray(d.books)||!Array.isArray(d.cases)||!d.cases.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&[3,4,5].includes(c.n)&&[3,4].includes(c.k)&&c.groups?.length===4&&c.groups.every(g=>typeof g.name==='string'&&g.items?.length===5&&g.items.every(i=>typeof i.name==='string'&&typeof i.icon==='string'&&typeof i.img==='string'&&(!i.img||i.img.startsWith('data:image/'))))&&c.marks&&Array.isArray(c.answers)))throw Error();if(confirm('Zastąpić wszystkie lokalne książki, sprawy i postępy danymi z kopii zapasowej?')){cleanHeaders(d);db=d;switchTo(current()?.id||null);closeConfiguration()}}catch{alert('Nieprawidłowy plik kopii.')}e.target.value=''};$('crimeHighlight').onchange=e=>{db.crimeHighlight=e.target.checked;save(false);drawBoard()};$('automation').onchange=e=>{db.auto=e.target.value;save();drawBoard()};$('autoAnswers').onchange=e=>{db.autoAnswers=e.target.checked;save(false);drawBoard()};setupVerification();render();window.addEventListener('resize',drawBoard);window.visualViewport?.addEventListener('resize',drawBoard);
-const VERSION='1.1.15';$('appVersion').textContent='v'+VERSION;
+const VERSION='1.1.16';$('appVersion').textContent='v'+VERSION;
 let registration, checking=false, reloading=false;
 const updateButton=$('update');
 function reloadUpdated(){if(reloading)return;reloading=true;location.reload()}
