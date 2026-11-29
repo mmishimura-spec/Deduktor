@@ -1,4 +1,4 @@
-DEDUKTOR 1.1.11
+DEDUKTOR 1.1.14
 Rozpakuj ZIP, umiesc wszystkie pliki w katalogu glownym repozytorium GitHub. Settings > Pages > Deploy from a branch > main / (root). Otworz opublikowany adres HTTPS w Safari na iPadzie, wybierz Udostepnij > Dodaj do ekranu poczatkowego. Po pierwszym pelnym zaladowaniu aplikacja dziala offline. Dane pozostaja lokalnie w przegladarce; regularnie eksportuj kopie JSON. Nie ma automatycznego rozwiazywania. Aktualizacje: zmien wersje CACHE w sw.js i opublikuj wszystkie pliki.
 
 Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Aktualizacja sprawdza version.json oraz service worker. Dane pozostaja w localStorage.
@@ -32,3 +32,9 @@ Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Akt
 1.1.10: reczne oznaczenia zbrodni bez propagacji; opcjonalne wyroznianie wierszy i kolumn w konfiguracji (domyslnie wylaczone dla nowych ustawien). Dotkniecie naglowka pokazuje pelna nazwe, ponowne dotkniecie ja ukrywa.
 
 1.1.11: podglad nazwy przy naglowku, pozycjonowanie przy przewijaniu i zmianie skali; wersja obok nazwy aplikacji.
+
+1.1.12: strzalki w edycji sprawy pozwalaja ustawic kolejnosc naglowkow w kazdej kategorii. Przy zmianie kolejnosci oznaczenia przechodza razem z naglowkami.
+
+1.1.13: opcjonalne headerOrder we wpisie bazy podaje kolejnosc nazw osobno dla kazdej kategorii. Kazda lista musi zawierac dokladnie raz wszystkie nazwy z odpowiadajacej kolumny rows. Jesli pole jest pominiete, kolejnosc naglowkow jest losowana.
+
+1.1.14: opcjonalne matrixLayouts w bazie definiuje uklad macierzy dla wybranych zagadek. Dla kazdego numeru rows i columns podaja indeksy kategorii od zera, a labels nazwy kategorii w kolejnosci kolumn danych rows we wpisie. Wpis musi miec headerOrder. Nowa sprawa stosuje uklad z bazy i zapisuje go razem z postepem.
