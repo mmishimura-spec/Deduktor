@@ -266,36 +266,124 @@ function drawCasePicker(){const b=activeBook();if(!b)return;const byNum=new Map(
 $('casePickerOpen').onclick=()=>{if(!activeBook())return;$('pickerFilter').value='all';drawCasePicker();$('casePicker').showModal();$('pickerGrid').scrollTop=0;$('pickerGrid').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};$('pickerClose').onclick=()=>$('casePicker').close();$('pickerFilter').onchange=()=>{drawCasePicker();$('pickerGrid').scrollTop=0};$('casePrev').onclick=()=>jumpCase(current()?.number-1);$('caseNext').onclick=()=>jumpCase(current()?.number+1);
 $('casePicker').addEventListener('click',e=>{if(e.target!==$('casePicker'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('casePicker').close()});
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='deduktor-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.schema!==2||!Array.isArray(d.books)||!Array.isArray(d.cases)||!d.cases.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&[3,4,5].includes(c.n)&&[3,4].includes(c.k)&&c.groups?.length===4&&c.groups.every(g=>typeof g.name==='string'&&g.items?.length===5&&g.items.every(i=>typeof i.name==='string'&&typeof i.icon==='string'&&typeof i.img==='string'&&(!i.img||i.img.startsWith('data:image/'))))&&c.marks&&Array.isArray(c.answers)))throw Error();if(confirm('Zastąpić wszystkie lokalne książki, sprawy i postępy danymi z kopii zapasowej?')){cleanLegacyMarks(d);db=d;switchTo(current()?.id||null);closeConfiguration()}}catch{alert('Nieprawidłowy plik kopii.')}e.target.value=''};$('crimeHighlight').onchange=e=>{db.crimeHighlight=e.target.checked;save(false);drawBoard()};$('automation').onchange=e=>{db.auto=e.target.value;save();drawBoard()};$('autoAnswers').onchange=e=>{db.autoAnswers=e.target.checked;save(false);drawBoard()};setupVerification();render();window.addEventListener('resize',drawBoard);window.visualViewport?.addEventListener('resize',drawBoard);
-const VERSION='1.1.20';$('appVersion').textContent='v'+VERSION;
-let registration, checking=false, reloading=false;
+const VERSION='1.1.21';$('appVersion').textContent='v'+VERSION;
+let releaseCheck, availableVersion, dismissedVersion, installingUpdate=false;
 const updateButton=$('update');
-function reloadUpdated(){if(reloading)return;reloading=true;location.reload()}
-if('serviceWorker' in navigator){
- const hadController=!!navigator.serviceWorker.controller;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController||checking)reloadUpdated()});
- navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{registration=reg;reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!checking)reg.update().catch(()=>{})});}).catch(()=>{$('status').textContent='Zapis lokalny · tryb offline niedostępny'});
+const updateAvailable=$('updateAvailable');
+const installUpdate=$('installUpdate');
+
+const registrationPromise='serviceWorker' in navigator
+ ? navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{
+  $('status').textContent='Zapis lokalny · tryb offline niedostępny';
+  return null;
+ })
+ : Promise.resolve(null);
+
+function newerRelease(version) {
+ const installed=VERSION.split('.').map(Number), remote=version.split('.').map(Number);
+ const firstDifference=remote.findIndex((part,i)=>part!==installed[i]);
+ return firstDifference>=0 && remote[firstDifference]>installed[firstDifference];
 }
-function waitForWorker(reg){return new Promise((resolve,reject)=>{
- let timer=setTimeout(()=>finish(new Error('timeout')),25000),worker;
- function finish(error){clearTimeout(timer);reg.removeEventListener('updatefound',inspect);if(worker)worker.removeEventListener('statechange',inspect);error?reject(error):resolve()}
- function inspect(){const next=reg.installing||reg.waiting||worker;if(next&&next!==worker){if(worker)worker.removeEventListener('statechange',inspect);worker=next;worker.addEventListener('statechange',inspect)}if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});if(worker?.state==='redundant')finish(new Error('install'));else if(worker?.state==='activated'||(!worker&&!reg.installing&&!reg.waiting))finish()}
- reg.addEventListener('updatefound',inspect);inspect();
-})}
-updateButton.onclick=async()=>{
- if(checking)return;checking=true;updateButton.disabled=true;updateButton.textContent='Sprawdzanie…';
- try{
-  if(!navigator.onLine)throw new Error('offline');
-  localStorage.setItem(key,JSON.stringify(db));
-  if(!('serviceWorker' in navigator))throw new Error('unsupported');
-  const reg=registration||await navigator.serviceWorker.getRegistration();if(!reg)throw new Error('registration');
-  const response=await fetch('./version.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});if(!response.ok)throw new Error('network');const remote=await response.json();if(typeof remote.version!=='string')throw new Error('version');
-  await reg.update();
-  if(reg.installing||reg.waiting){updateButton.textContent='Instalowanie…';await waitForWorker(reg);reloadUpdated();return}
-  if(remote.version!==VERSION){alert('Wykryto wersję '+remote.version+'. Serwer nie udostępnił jeszcze nowego pakietu. Spróbuj ponownie po zakończeniu publikacji na GitHub.');}
-  else alert('Masz aktualną wersję Deduktora: '+VERSION);
- }catch(e){alert(e.message==='offline'?'Brak połączenia z internetem.':'Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.');}
- finally{checking=false;updateButton.disabled=false;updateButton.textContent='↻ Aktualizacja'}
+
+async function checkForUpdate(manual=false) {
+ if (installingUpdate) return;
+ try {
+  if (!navigator.onLine) throw Error('offline');
+  releaseCheck ||= fetch('./version.json',{cache:'no-store',signal:AbortSignal.timeout?.(12000)})
+   .then(response=>{
+    if (!response.ok) throw Error('network');
+    return response.json();
+   }).finally(()=>{releaseCheck=null});
+  const {version}=await releaseCheck;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw Error('version');
+  if (installingUpdate) return;
+  if (newerRelease(version)) {
+   availableVersion=version;
+   if (manual || version!==dismissedVersion) {
+    $('availableVersionMessage').textContent=`Dostępna jest wersja ${version}.`;
+    updateAvailable.hidden=false;
+   }
+  } else {
+   availableVersion=null;
+   updateAvailable.hidden=true;
+   if (manual) alert(`Masz aktualną wersję Deduktora: ${VERSION}.`);
+  }
+ } catch (error) {
+  if (manual) alert(error.message==='offline'?'Brak połączenia z internetem.':'Nie udało się sprawdzić aktualizacji. Spróbuj ponownie.');
+ }
+}
+
+function waitForInstallation(worker) {
+ if (!worker || worker.state!=='installing') return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>finish(false),25000);
+  function finish(success) {
+   clearTimeout(timer);
+   worker.removeEventListener('statechange',onChange);
+   if (success) resolve();
+   else reject(Error('install'));
+  }
+  function onChange() {
+   if (worker.state!=='installing') finish(worker.state!=='redundant');
+  }
+  worker.addEventListener('statechange',onChange);
+  onChange();
+ });
+}
+
+function selectRelease(worker,version) {
+ return new Promise((resolve,reject)=>{
+  const channel=new MessageChannel();
+  const timer=setTimeout(()=>finish(false),5000);
+  function finish(success) {
+   clearTimeout(timer);
+   channel.port1.close();
+   if (success) resolve();
+   else reject(Error('release'));
+  }
+  channel.port1.onmessage=event=>finish(event.data?.selected===true);
+  try {
+   worker.postMessage({type:'SELECT_RELEASE',version},[channel.port2]);
+  } catch {
+   finish(false);
+  }
+ });
+}
+
+updateButton.onclick=()=>checkForUpdate(true);
+$('dismissUpdate').onclick=()=>{
+ dismissedVersion=availableVersion;
+ updateAvailable.hidden=true;
 };
+installUpdate.onclick=async()=>{
+ if (!availableVersion || installingUpdate) return;
+ const version=availableVersion;
+ installingUpdate=true;
+ installUpdate.disabled=true;
+ installUpdate.textContent='Aktualizowanie…';
+ try {
+  const registration=await registrationPromise;
+  if (!registration) throw Error('registration');
+  localStorage.setItem(key,JSON.stringify(db));
+  await registration.update();
+  await waitForInstallation(registration.installing);
+  const worker=registration.waiting||registration.active;
+  if (!worker) throw Error('worker');
+  await selectRelease(worker,version);
+  location.reload();
+ } catch {
+  $('availableVersionMessage').textContent=`Nie udało się włączyć wersji ${version}. Spróbuj ponownie.`;
+  installingUpdate=false;
+  installUpdate.disabled=false;
+  installUpdate.textContent='Zaktualizuj';
+ }
+};
+
+checkForUpdate();
+document.addEventListener('visibilitychange',()=>{
+ if (!document.hidden) checkForUpdate();
+});
+window.addEventListener('online',()=>checkForUpdate());
 
 // Confirm only after the new application code has loaded and rendered.
 function announceInstalledVersion(){
