@@ -50,3 +50,5 @@ Aktualizacja: wgraj wszystkie 8 plikow do tego samego repozytorium. Przycisk Akt
 1.1.19: gwiazdka jest wskaznikiem automatycznego wyroznienia. Dawne reczne oznaczenia gwiazdki sa usuwane przy wczytywaniu spraw.
 
 1.1.20: pole Sprawa zakonczona jest wskaznikiem. Zaznacza sie automatycznie po sprawdzeniu poprawnego rozwiazania.
+
+1.1.22: tryb cykliczny pola macierzy przelacza zielony znacznik, czerwony znacznik i puste pole. Przyciski w panelu rozwiazania maja rowna szerokosc.

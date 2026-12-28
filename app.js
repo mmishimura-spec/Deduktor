@@ -20,7 +20,7 @@ function positionHeaderName(){
 }
 function toggleHeaderName(anchor,group,name){const k=anchor.dataset.previewKey;if(activeHeader===k){closeHeaderName();return;}activeHeader=k;$('headerNameTitle').textContent=group;$('headerNameText').textContent=name;$('headerNamePreview').hidden=false;positionHeaderName();}
 window.addEventListener('scroll',positionHeaderName,{capture:true,passive:true});window.addEventListener('resize',positionHeaderName);window.visualViewport?.addEventListener('scroll',positionHeaderName);window.visualViewport?.addEventListener('resize',positionHeaderName);
-let mode='g',undo=[],redo=[],draft;
+let mode='cycle',undo=[],redo=[],draft;
 const current=()=>db.cases.find(c=>c.id===db.current)||db.cases[0];const clone=x=>JSON.parse(JSON.stringify(x));
 function save(touch=true){if(touch&&current())current().modified=Date.now();try{localStorage.setItem(key,JSON.stringify(db));$('status').textContent='Zapis lokalny'}catch{$('status').textContent='Błąd zapisu! Wyeksportuj kopię.'}}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
@@ -28,10 +28,17 @@ function record(){undo.push(clone(current().marks));if(undo.length>200)undo.shif
 function mark(k) {
  const crimeMode = mode === 'crime' || mode === 'notcrime';
  const header = k.startsWith('h:');
- if (crimeMode !== header) return;
+ if (header && !crimeMode) return;
  const c = current(), marks = c.marks;
  if (header) k = k.replace('h:', 'crime:');
- if (mode === 'crime' && marks[k] !== 'crime') {
+ const previous = marks[k];
+ let next = mode;
+ if (!header && (mode === 'cycle' || crimeMode)) {
+  if (previous === 'g') next = 'r';
+  else if (previous === 'r') next = null;
+  else next = 'g';
+ }
+ if (next === 'crime' && previous !== 'crime') {
   const [, group, index] = k.split(':');
   const items = c.groups[group].items;
   const selected = items.slice(0, c.n).findIndex((_, i) =>
@@ -42,8 +49,8 @@ function mark(k) {
   }
  }
  record();
- if (!mode || marks[k] === mode) delete marks[k];
- else marks[k] = mode;
+ if (!next || previous === next) delete marks[k];
+ else marks[k] = next;
  save();
  drawBoard();
 }
@@ -130,7 +137,7 @@ function syncAnswers(c,crime,result){
 }
 function render(){closeHeaderName();const c=current();if(c)configurePristine(c);document.body.classList.toggle('dark',db.dark);$('cases').textContent=`Biblioteka (${db.books.length})`;$('tools').hidden=!c;document.querySelector('.layout').hidden=!c;$('empty').hidden=!!c;$('edit').disabled=!c;$('configOpen').disabled=false;$('configCase').hidden=!c;$('configDanger').hidden=!c;if(!c){save(false);return;}refreshConfiguration(c);refreshCaseNav(c);$('answers').replaceChildren();answerLabels(c).forEach((q,i)=>{const d=el('div','answer'),opts=i===3?fourthOptions(c):null,inp=el(opts?'select':'input');if(opts){const blank=el('option','','Wybierz odpowiedź');blank.value='';inp.append(blank);for(const v of opts){const o=el('option','',v);o.value=v;inp.append(o)}}inp.value=c.answers[i]||'';inp.setAttribute('aria-label',q);inp.oninput=()=>{c.answers[i]=inp.value;refreshVerification(c);inp.classList.remove('derived-answer');d.querySelector('.answer-symbol').hidden=true;d.querySelector('.crimehint').textContent='';save()};inp.onblur=()=>{const result=deductions(c,db.auto||'basic');syncAnswers(c,crimeDeductions(c,db.auto||'basic',result),result)};const line=el('div','answer-line'),symbol=el('span','answer-symbol');symbol.hidden=true;line.append(symbol,inp);d.append(line,el('label','',q),el('div','crimehint'));$('answers').append(d)});$('notes').value=c.notes;$('done').checked=c.done;drawBoard();save(false)}
 function switchTo(id){closeHeaderName();db.current=id;undo=[];redo=[];render()}
-$('cases').onclick=openLibrary;$('new').onclick=()=>{openLibrary()};$('theme').onclick=()=>{db.dark=!db.dark;render()};$('notes').oninput=e=>{current().notes=e.target.value;save()};document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;if(['crime','notcrime'].includes(mode))closeHeaderName();document.querySelectorAll('[data-mode]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))})});document.querySelector('[data-mode=g]').click();$('undo').onclick=()=>{redo.push(clone(current().marks));current().marks=undo.pop();drawBoard();save()};$('redo').onclick=()=>{undo.push(clone(current().marks));current().marks=redo.pop();drawBoard();save()};$('clear').onclick=clearMatrix;
+$('cases').onclick=openLibrary;$('new').onclick=()=>{openLibrary()};$('theme').onclick=()=>{db.dark=!db.dark;render()};$('notes').oninput=e=>{current().notes=e.target.value;save()};document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;if(['crime','notcrime'].includes(mode))closeHeaderName();document.querySelectorAll('[data-mode]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))})});document.querySelector('[data-mode=cycle]').click();$('undo').onclick=()=>{redo.push(clone(current().marks));current().marks=undo.pop();drawBoard();save()};$('redo').onclick=()=>{undo.push(clone(current().marks));current().marks=redo.pop();drawBoard();save()};$('clear').onclick=clearMatrix;
 $('clearMatrix').onclick=clearMatrix;
 function clearMatrix() {
  const c = current();
@@ -266,7 +273,7 @@ function drawCasePicker(){const b=activeBook();if(!b)return;const byNum=new Map(
 $('casePickerOpen').onclick=()=>{if(!activeBook())return;$('pickerFilter').value='all';drawCasePicker();$('casePicker').showModal();$('pickerGrid').scrollTop=0;$('pickerGrid').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};$('pickerClose').onclick=()=>$('casePicker').close();$('pickerFilter').onchange=()=>{drawCasePicker();$('pickerGrid').scrollTop=0};$('casePrev').onclick=()=>jumpCase(current()?.number-1);$('caseNext').onclick=()=>jumpCase(current()?.number+1);
 $('casePicker').addEventListener('click',e=>{if(e.target!==$('casePicker'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('casePicker').close()});
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='deduktor-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.schema!==2||!Array.isArray(d.books)||!Array.isArray(d.cases)||!d.cases.every(c=>typeof c.id==='string'&&typeof c.name==='string'&&[3,4,5].includes(c.n)&&[3,4].includes(c.k)&&c.groups?.length===4&&c.groups.every(g=>typeof g.name==='string'&&g.items?.length===5&&g.items.every(i=>typeof i.name==='string'&&typeof i.icon==='string'&&typeof i.img==='string'&&(!i.img||i.img.startsWith('data:image/'))))&&c.marks&&Array.isArray(c.answers)))throw Error();if(confirm('Zastąpić wszystkie lokalne książki, sprawy i postępy danymi z kopii zapasowej?')){cleanLegacyMarks(d);db=d;switchTo(current()?.id||null);closeConfiguration()}}catch{alert('Nieprawidłowy plik kopii.')}e.target.value=''};$('crimeHighlight').onchange=e=>{db.crimeHighlight=e.target.checked;save(false);drawBoard()};$('automation').onchange=e=>{db.auto=e.target.value;save();drawBoard()};$('autoAnswers').onchange=e=>{db.autoAnswers=e.target.checked;save(false);drawBoard()};setupVerification();render();window.addEventListener('resize',drawBoard);window.visualViewport?.addEventListener('resize',drawBoard);
-const VERSION='1.1.21';$('appVersion').textContent='v'+VERSION;
+const VERSION='1.1.22';$('appVersion').textContent='v'+VERSION;
 let releaseCheck, availableVersion, dismissedVersion, installingUpdate=false;
 const updateButton=$('update');
 const updateAvailable=$('updateAvailable');

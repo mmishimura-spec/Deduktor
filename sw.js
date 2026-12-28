@@ -1,4 +1,4 @@
-const VERSION = '1.1.21';
+const VERSION = '1.1.22';
 const CACHE_PREFIX = 'deduktor-';
 const CACHE = CACHE_PREFIX + VERSION;
 const STATE_CACHE = 'deduktor-update-state';
